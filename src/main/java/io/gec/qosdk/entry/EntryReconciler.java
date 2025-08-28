@@ -2,28 +2,27 @@ package io.gec.qosdk.entry;
 
 import io.javaoperatorsdk.operator.api.reconciler.Context;
 import io.javaoperatorsdk.operator.api.reconciler.ControllerConfiguration;
-import io.javaoperatorsdk.operator.api.reconciler.ErrorStatusHandler;
-import io.javaoperatorsdk.operator.api.reconciler.ErrorStatusUpdateControl;
 import io.javaoperatorsdk.operator.api.reconciler.Reconciler;
 import io.javaoperatorsdk.operator.api.reconciler.UpdateControl;
 import io.javaoperatorsdk.operator.api.reconciler.dependent.Dependent;
 import io.gec.qosdk.entry.dependent.EntryDependentResource;
-import io.quarkus.logging.Log;
+import io.javaoperatorsdk.operator.api.config.informer.Informer;
+import io.javaoperatorsdk.operator.api.reconciler.Workflow;
 import java.time.Duration;
 
-@ControllerConfiguration(dependents = {
+@ControllerConfiguration(informer = @Informer(name = EntryDependentResource.NAME))
+@Workflow(dependents = {
   @Dependent(type = EntryDependentResource.class, name = EntryDependentResource.NAME)
 })
-public class EntryReconciler
-  implements Reconciler<Entry>, ErrorStatusHandler<Entry> {
+public class EntryReconciler implements Reconciler<Entry> {
 
   @Override
   public UpdateControl<Entry> reconcile(Entry entry, Context<Entry> context) {
-    return context.managedDependentResourceContext().getWorkflowReconcileResult()
+    return context.managedWorkflowAndDependentResourceContext().getWorkflowReconcileResult()
             .map(wrs -> {
               if (wrs.allDependentResourcesReady()) {
                 updateStatusPojo(entry);
-                return UpdateControl.updateStatus(entry);
+                return UpdateControl.patchStatus(entry);
               } else {
                 final var duration = Duration.ofSeconds(1);
                 return UpdateControl.<Entry>noUpdate().rescheduleAfter(duration);
@@ -31,15 +30,6 @@ public class EntryReconciler
             }).orElseThrow();
   }
   
-  @Override
-  public ErrorStatusUpdateControl<Entry> updateErrorStatus(Entry entry, Context<Entry> context, Exception e) {
-    Log.error("updateErrorStatus", e);
-    EntryStatus status = new EntryStatus();
-    status.setStatus("ERROR: " + e.getMessage());
-    entry.setStatus(status);
-    return ErrorStatusUpdateControl.updateStatus(entry);
-  }
-
   private void updateStatusPojo(Entry entry) {
     EntryStatus status = new EntryStatus();
     status.setStatus("CREATED");

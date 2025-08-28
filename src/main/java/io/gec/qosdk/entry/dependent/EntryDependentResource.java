@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 
 import io.javaoperatorsdk.operator.api.reconciler.Context;
 import io.javaoperatorsdk.operator.api.reconciler.dependent.Deleter;
-import io.javaoperatorsdk.operator.api.reconciler.dependent.managed.DependentResourceConfigurator;
 import io.javaoperatorsdk.operator.processing.dependent.Creator;
 import io.javaoperatorsdk.operator.processing.dependent.Matcher;
 import io.javaoperatorsdk.operator.processing.dependent.Updater;
@@ -21,11 +20,13 @@ import io.javaoperatorsdk.operator.processing.dependent.external.PerResourcePoll
 import io.gec.qosdk.entry.Entry;
 import io.gec.qosdk.entry.domain.KeyValue;
 import io.gec.qosdk.entry.domain.KeyValueService;
+import io.javaoperatorsdk.operator.api.reconciler.dependent.managed.ConfiguredDependentResource;
+import java.time.Duration;
 
 @ApplicationScoped
 public class EntryDependentResource
   extends PerResourcePollingDependentResource<KeyValue, Entry>
-  implements DependentResourceConfigurator<ResourcePollerConfig>,
+  implements ConfiguredDependentResource<ResourcePollerConfig>,
               Creator<KeyValue, Entry>,
               Updater<KeyValue, Entry>, 
               Deleter<Entry> {
@@ -43,13 +44,13 @@ public class EntryDependentResource
   @Override
   public void configureWith(ResourcePollerConfig config) {
     if (config != null) {
-      setPollingPeriod(config.getPollPeriod());
+      setPollingPeriod(Duration.ofSeconds(config.getPollPeriod()));
     }
   }
 
   @Override
   public Optional<ResourcePollerConfig> configuration() {
-    return Optional.of(new ResourcePollerConfig((int) getPollingPeriod()));
+    return Optional.of(new ResourcePollerConfig((int) getPollingPeriod().toSeconds()));
   }
 
   @Override
